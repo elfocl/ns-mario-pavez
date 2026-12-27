@@ -19,35 +19,58 @@ pipeline {
     }
 
     stages {
-        stage('install') {
+        stage('CI - install') {
             steps {
                 sh 'npm install -g pnpm@11'
                 sh 'pnpm install --frozen-lockfile'
             }
         }
-        stage('test') {
+        stage("CI - Ejecucion de linter"){
+            steps{
+                sh 'pnpm lint'
+            }
+        }
+        stage('CI - test') {
             steps {
                 sh 'pnpm test'       // unitarios: src/*.spec.ts
                 sh 'pnpm test:e2e'   // end-to-end: carpeta test/
             }
         }
-        stage('build') {
-            steps {
-                container('docker') {
+        stage("CD - Construccion de imagen y delivery"){
+            steps{
+                container("buildkit"){
+                    sh 'buildctl-daemonless.sh -v'
                     sh '''
-                        # dind tarda unos segundos en quedar disponible
-                        for i in $(seq 1 30); do
-                            docker info >/dev/null 2>&1 && break
-                            sleep 2
-                        done
+                    
+                    IMAGE_TAG="${GIT_COMMIT:0:7}"
+                    export DOCKER_CONFIG=/docker-config/dockerhub
 
-                        docker build \
-                            --build-arg APP_VERSION="$APP_VERSION" \
-                            -t "$IMAGEN:$TAG_NOMBRE" \
-                            -t "$IMAGEN:$APP_VERSION" .
+                    buildctl-daemonless.sh build \
+                    --frontend dockerfile.v0 \
+                    --local context=. \
+                    --local dockerfile=. \
+                    --output type=image,"name=${DH_REPO}:${IMAGE_TAG}",push=true
                     '''
                 }
             }
+
         }
+        stage('CD - Despliegue continuo'){
+            steps{
+                container('kubectl-tool'){
+                    withKubeConfig([credentialsId: 'kubernetes-config']){
+                        sh '''
+                            IMAGE_TAG="${GIT_COMMIT:0:7}"
+
+                            kubectl -n ${K8S_NAMESPACE} set image deployment/cns-mario-pavez ns-mario-pavez=${DH_REPO}:${IMAGE_TAG}
+
+                            kubectl -n ${K8S_NAMESPACE} rollout status deployment/ns-mario-pavez
+
+                        '''
+                    }
+                }
+            }
+        }
+        
     }
 }
