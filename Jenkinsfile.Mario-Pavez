@@ -1,0 +1,53 @@
+pipeline {
+
+    agent {
+        kubernetes {
+            defaultContainer 'node-tool'
+            yamlFile 'agent.yaml'
+        }
+    }
+    environment{
+        // Repositorio de destino en Docker Hub, sin etiqueta.
+        DH_REPO = 'mpavez1975/tarea-final'
+        // Namespace de la aplicacion que se actualizara durante el despliegue.
+        K8S_NAMESPACE = 'ns-mario-pavez'
+        NAMESPACE   = 'ns-mario-pavez'
+        DEPLOYMENT  = 'app-mario-pavez'
+        SERVICIO    = 'svc-mario-pavez'
+        APP_VERSION = '3.0.0'
+        TAG_NOMBRE  = 'mario-pavez'
+    }
+
+    stages {
+        stage('install') {
+            steps {
+                sh 'npm install -g pnpm@11'
+                sh 'pnpm install --frozen-lockfile'
+            }
+        }
+        stage('test') {
+            steps {
+                sh 'pnpm test'       // unitarios: src/*.spec.ts
+                sh 'pnpm test:e2e'   // end-to-end: carpeta test/
+            }
+        }
+        stage('build') {
+            steps {
+                container('docker') {
+                    sh '''
+                        # dind tarda unos segundos en quedar disponible
+                        for i in $(seq 1 30); do
+                            docker info >/dev/null 2>&1 && break
+                            sleep 2
+                        done
+
+                        docker build \
+                            --build-arg APP_VERSION="$APP_VERSION" \
+                            -t "$IMAGEN:$TAG_NOMBRE" \
+                            -t "$IMAGEN:$APP_VERSION" .
+                    '''
+                }
+            }
+        }
+    }
+}

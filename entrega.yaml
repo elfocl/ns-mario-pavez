@@ -1,0 +1,115 @@
+# =================================================================
+#  Namespace LAboratorio 3 - Tarea #3 Flujo CI/CD en Kubernetes
+#  Nombre: Mario Pavez
+#  Fecha: 26-12-2026
+#  Orden:
+#    - Namespace
+#    - ConfigMap
+#    - Deployment
+#    - Service
+#    - Ingress
+# =================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ns-mario-pavez
+---
+# =================================================================
+# ConfigMap config-mario-pavez
+# =================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config-mario-pavez
+  namespace: ns-mario-pavez
+data:
+  AMBIENTE: "produccion" 
+---
+# =================================================================
+# Secret secret-mario-pavez
+# =================================================================
+apiVersion: v1
+kind: Secret
+metadata:
+  name: secret-mario-pavez
+  namespace: ns-mario-pavez
+type: Opaque
+data:
+  API_KEY: ZGVmaW5pZGEtcG9yLWplbmtpbnM=
+---
+# =================================================================
+# Deployment  con 2 réplicas de nginx:alpine
+# =================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-mario-pavez
+  namespace: ns-mario-pavez
+  labels:
+    app: app-mario-pavez
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: app-mario-pavez
+  template:
+    metadata:
+      labels:
+        app: app-mario-pavez
+    spec:
+      containers:
+        - name: app
+          image: mpavez1975/tarea-final:mario-pavez
+          imagePullPolicy: Always   # el tag se reutiliza en cada build
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: AMBIENTE
+              valueFrom:
+                configMapKeyRef:
+                  name: config-mario-pavez
+                  key: AMBIENTE            
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: secret-mario-pavez
+                  key: API_KEY
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+# =================================================================
+# Service  svc-mario-pavez
+# =================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: svc-mario-pavez
+  namespace: ns-mario-pavez
+spec:
+  type: ClusterIP
+  selector:
+    app: app-mario-pavez
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

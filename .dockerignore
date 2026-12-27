@@ -1,0 +1,12 @@
+node_modules/
+dist/
+Dockerfile
+.dockerignore
+README.md
+.env*
+.env.*
+.git
+Jenkinsfile*
+agent.yaml
+entrega.yaml
+rbac-jenkins.yaml
