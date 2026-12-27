@@ -9,6 +9,7 @@ pipeline {
     environment{
         // Repositorio de destino en Docker Hub, sin etiqueta.
         DH_REPO = 'mpavez1975/tarea-final'
+        IMAGEN_GHCR = 'ghcr.io/elfo.cl/tarea-final'   // en minusculas
         // Namespace de la aplicacion que se actualizara durante el despliegue.
         K8S_NAMESPACE = 'ns-mario-pavez'
         NAMESPACE   = 'ns-mario-pavez'
@@ -62,9 +63,9 @@ pipeline {
                         sh '''
                             IMAGE_TAG="${GIT_COMMIT:0:7}"
 
-                            kubectl -n ${K8S_NAMESPACE} set image deployment/ns-mario-pavez ns-mario-pavez=${DH_REPO}:${IMAGE_TAG}
+                            kubectl -n ${K8S_NAMESPACE} set image app-mario-pavez ns-mario-pavez=${DH_REPO}:${IMAGE_TAG}
 
-                            kubectl -n ${K8S_NAMESPACE} rollout status deployment/ns-mario-pavez
+                            kubectl -n ${K8S_NAMESPACE} rollout status app-mario-pavez
 
                         '''
                     }

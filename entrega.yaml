@@ -24,6 +24,7 @@ metadata:
   namespace: ns-mario-pavez
 data:
   AMBIENTE: "produccion" 
+  PORT: "8080"
 ---
 # =================================================================
 # Secret secret-mario-pavez
@@ -75,6 +76,11 @@ spec:
                 secretKeyRef:
                   name: secret-mario-pavez
                   key: API_KEY
+            - name: PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: config-mario-pavez
+                  key: PORT
           readinessProbe:
             tcpSocket:
               port: http

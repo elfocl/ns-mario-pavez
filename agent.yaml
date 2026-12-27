@@ -1,66 +1,91 @@
 # =================================================================
-# Pod agent jenkis
+# Pod agente de Jenkins
 # =================================================================
 apiVersion: v1
 kind: Pod
 spec:
-    containers:
-      - name: herramientas
-        image: alpine:3.23
-        command:
-          - cat
-        tty: true
-        resources:
-          requests:
-            cpu: "250m"
-            memory: "128Mi"
-          limits:
-            cpu: "1000m"
-            memory: "5120Mi"
-      - name: node-tool
-        image: node:24
-        command:
-          - cat
-        tty: true
-        resources:
-          requests:
-            cpu: "50m"
-            memory: "128Mi"
-          limits:
-            cpu: "1000m"
-            memory: "5120Mi"
-      - name: buildkit
-        image: moby/buildkit:rootless
-        command:
-          - cat
-        tty: true
-        resources:
-          requests:
-            cpu: "50m"
-            memory: "12Mi"
-          limits:
-            cpu: "2000m"
-            memory: "2Gi"
-        volumeMounts:
-          - name: regcred-dh
-            mountPath: /docker-config/dockerhub
-            readOnly: true
-      - name: kubectl-tool
-        image: alpine/k8s:1.36.1
-        command:
-          - cat
-        tty: true
-        resources:
-          requests:
-            cpu: "50m"
-            memory: "128Mi"
-          limits:
-            cpu: "1000m"
-            memory: "1Gi"
-    volumes:
-      - name: regcred-dh
-        secret:
-          secretName: regcred-dh
-          items:
-            - key: .dockerconfigjson
-              path: config.json
+  serviceAccountName: jenkins-mario-pavez   # permisos para el deploy (rbac-jenkins.yaml)
+  containers:
+    - name: herramientas
+      image: alpine:3.23
+      command:
+        - cat
+      tty: true
+      resources:
+        requests:
+          cpu: "50m"
+          memory: "64Mi"
+        limits:
+          cpu: "1000m"
+          memory: "512Mi"
+    # install y test
+    - name: node-tool
+      image: node:24
+      command:
+        - cat
+      tty: true
+      resources:
+        requests:
+          cpu: "50m"
+          memory: "128Mi"
+        limits:
+          cpu: "1000m"
+          memory: "2Gi"
+    # build y push
+    - name: buildkit
+      image: moby/buildkit:rootless
+      command:
+        - cat
+      tty: true
+      env:
+        - name: BUILDKITD_FLAGS
+          value: --oci-worker-no-process-sandbox   # necesario en modo rootless
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: Unconfined
+      resources:
+        requests:
+          cpu: "50m"
+          memory: "128Mi"
+        limits:
+          cpu: "2000m"
+          memory: "2Gi"
+      volumeMounts:
+        - name: regcred-dh
+          mountPath: /docker-config/dockerhub
+          readOnly: true
+        - name: regcred-gh
+          mountPath: /docker-config/github
+          readOnly: true
+        - name: buildkit-cache
+          mountPath: /home/user/.local/share/buildkit
+    # deploy
+    - name: kubectl-tool
+      image: alpine/k8s:1.36.1
+      command:
+        - cat
+      tty: true
+      resources:
+        requests:
+          cpu: "50m"
+          memory: "128Mi"
+        limits:
+          cpu: "1000m"
+          memory: "1Gi"
+  volumes:
+    - name: regcred-dh
+      secret:
+        secretName: regcred-dh
+        items:
+          - key: .dockerconfigjson
+            path: config.json
+    - name: regcred-gh
+      secret:
+        secretName: regcred-gh
+        items:
+          - key: .dockerconfigjson
+            path: config.json
+    - name: buildkit-cache
+      emptyDir: {}
