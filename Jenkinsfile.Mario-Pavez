@@ -62,7 +62,7 @@ pipeline {
                         sh '''
                             IMAGE_TAG="${GIT_COMMIT:0:7}"
 
-                            kubectl -n ${K8S_NAMESPACE} set image deployment/cns-mario-pavez ns-mario-pavez=${DH_REPO}:${IMAGE_TAG}
+                            kubectl -n ${K8S_NAMESPACE} set image deployment/ns-mario-pavez ns-mario-pavez=${DH_REPO}:${IMAGE_TAG}
 
                             kubectl -n ${K8S_NAMESPACE} rollout status deployment/ns-mario-pavez
 
