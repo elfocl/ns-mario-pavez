@@ -37,28 +37,47 @@ pipeline {
                 sh 'pnpm test:e2e'   // end-to-end: carpeta test/
             }
         }
-        stage("CD - Construccion de imagen y delivery"){
-            steps{
-                container("buildkit"){
-                    sh 'buildctl-daemonless.sh -v'
+         stage('CD - build') {
+            steps {
+                container('buildkit') {
+                    // Construye sin publicar. El cache queda en el pod para el stage push.
                     sh '''
-                    
-                    IMAGE_TAG="${GIT_COMMIT:0:7}"
-                    export DOCKER_CONFIG=/docker-config/dockerhub
-
-                    buildctl-daemonless.sh build \
-                    --frontend dockerfile.v0 \
-                    --local context=. \
-                    --local dockerfile=. \
-                    --output type=image,"name=${DH_REPO}:${IMAGE_TAG}",push=true
+                        buildctl-daemonless.sh build \\
+                            --frontend dockerfile.v0 \\
+                            --local context=. \\
+                            --local dockerfile=. \\
+                            --opt build-arg:APP_VERSION="$APP_VERSION"
                     '''
                 }
             }
-
         }
-        stage('CD - Despliegue continuo'){
-            steps{
-               container('kubectl-tool') {
+
+        stage('CD - push') {
+            steps {
+                container('buildkit') {
+                    // Las credenciales vienen de los Secrets regcred-dh-mario-pavez y regcred-gh-mario-pavez
+                    sh '''
+                        publicar() {
+                            DOCKER_CONFIG="$1" buildctl-daemonless.sh build \\
+                                --frontend dockerfile.v0 \\
+                                --local context=. \\
+                                --local dockerfile=. \\
+                                --opt build-arg:APP_VERSION="$APP_VERSION" \\
+                                --output "type=image,name=$2,push=true"
+                        }
+
+                        for TAG in "$TAG_NOMBRE" "$APP_VERSION"; do
+                            publicar /docker-config/dockerhub "$DH_REPO:$TAG"
+                            publicar /docker-config/github    "$GH_REPO:$TAG"
+                        done
+                    '''
+                }
+            }
+        }
+
+        stage('CD - deploy') {
+            steps {
+                container('kubectl-tool') {
                     // kubectl usa el ServiceAccount jenkins-mario-pavez del pod (rbac-jenkins.yaml)
                     withCredentials([string(credentialsId: 'api-key-mario-pavez', variable: 'API_KEY')]) {
                         // Reemplaza el valor de relleno del Secret y aplica los manifiestos
