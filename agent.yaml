@@ -77,13 +77,13 @@ spec:
   volumes:
     - name: regcred-dh
       secret:
-        secretName: regcred-dh
+        secretName: regcred-dh-mario-pavez
         items:
           - key: .dockerconfigjson
             path: config.json
     - name: regcred-gh
       secret:
-        secretName: regcred-gh
+        secretName: regcred-gh-mario-pavez
         items:
           - key: .dockerconfigjson
             path: config.json
