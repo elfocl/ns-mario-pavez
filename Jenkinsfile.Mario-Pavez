@@ -9,7 +9,7 @@ pipeline {
     environment{
         // Repositorio de destino 
         DH_REPO = 'docker.io/mpavez1975/tarea-final'
-        GH_REPO = 'ghcr.io/elfo.cl/tarea-final'   
+        GH_REPO = 'ghcr.io/elfocl/tarea-final'   
         // Namespace de la aplicacion que se actualizara durante el despliegue.
         K8S_NAMESPACE = 'ns-mario-pavez'
         NAMESPACE   = 'ns-mario-pavez'
