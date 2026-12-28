@@ -58,17 +58,28 @@ pipeline {
         }
         stage('CD - Despliegue continuo'){
             steps{
-                container('kubectl-tool'){
-                    withKubeConfig([credentialsId: 'kubernetes-config']){
+               container('kubectl-tool') {
+                    // kubectl usa el ServiceAccount jenkins-mario-pavez del pod (rbac-jenkins.yaml)
+                    withCredentials([string(credentialsId: 'api-key-mario-pavez', variable: 'API_KEY')]) {
+                        // Reemplaza el valor de relleno del Secret y aplica los manifiestos
                         sh '''
-                            IMAGE_TAG="${GIT_COMMIT:0:7}"
-
-                            kubectl -n ${K8S_NAMESPACE} set image app-mario-pavez ns-mario-pavez=${DH_REPO}:${IMAGE_TAG}
-
-                            kubectl -n ${K8S_NAMESPACE} rollout status app-mario-pavez
-
+                            set +x
+                            API_KEY_B64=$(printf %s "$API_KEY" | base64 | tr -d '\\n')
+                            sed "s|^  API_KEY: .*|  API_KEY: $API_KEY_B64|" entrega.yaml | kubectl apply -f -
                         '''
                     }
+                    sh '''
+                        # El tag no cambia entre builds: el restart obliga a bajar la imagen nueva
+                        kubectl -n "$NAMESPACE" rollout restart deployment/"$DEPLOYMENT"
+                        kubectl -n "$NAMESPACE" rollout status  deployment/"$DEPLOYMENT" --timeout=180s
+                        kubectl -n "$NAMESPACE" get deployment,pods,service,configmap -o wide
+
+                        URL="http://$SERVICIO.$NAMESPACE.svc.cluster.local"
+                        curl -sS -i --retry 5 --retry-connrefused --max-time 10 "$URL/"
+                        echo
+                        # /lab devuelve tambien API_KEY: se oculta para que no quede en el log
+                        curl -sS --max-time 10 "$URL/lab" | sed 's/"API_KEY":"[^"]*"/"API_KEY":"****"/'
+                    '''
                 }
             }
         }
